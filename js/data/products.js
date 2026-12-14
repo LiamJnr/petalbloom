@@ -12,7 +12,7 @@ export const PRODUCTS = [
     category: "bouquet",
     occasion: "Halloween & Autumn",
     tag: "",
-    featured: true,
+    featured: false,
     rating: 4.9,
     reviewCount: 42,
     images: {
@@ -53,7 +53,7 @@ export const PRODUCTS = [
     category: "bouquet",
     occasion: "Halloween & Autumn",
     tag: "",
-    featured: true,
+    featured: false,
     rating: 4.9,
     reviewCount: 38,
     images: {
@@ -95,7 +95,7 @@ export const PRODUCTS = [
     category: "bouquet",
     occasion: "Halloween & Autumn",
     tag: "",
-    featured: true,
+    featured: false,
     rating: 4.9,
     reviewCount: 46,
     images: {
@@ -137,7 +137,7 @@ export const PRODUCTS = [
     category: "bouquet",
     occasion: "Halloween & Autumn",
     tag: "",
-    featured: true,
+    featured: false,
     rating: 4.9,
     reviewCount: 52,
     images: {
@@ -1460,7 +1460,11 @@ export function getProductBySlug(slug) {
  * Get only Featured & Best-Selling arrangements for homepage curation (excluding combo sets which have their own showcase)
  */
 export function getFeaturedProducts() {
-  return PRODUCTS.filter(p => p.category !== "combo" && (p.featured || p.tag === "Bestseller" || p.rating >= 4.9)).slice(0, 6);
+  return PRODUCTS.filter(
+    p => p.category !== "combo"
+      && p.occasion !== "Halloween & Autumn"
+      && (p.featured || p.tag === "Bestseller" || p.rating >= 4.9)
+  ).slice(0, 6);
 }
 
 /**
