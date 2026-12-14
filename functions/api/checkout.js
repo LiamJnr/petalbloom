@@ -1,7 +1,6 @@
 import { validateDelivery } from '../lib/delivery.js'
 import { consumeRateLimit } from '../lib/rate-limit.js'
 import { createReceiptToken, hashReceiptToken } from '../lib/receipt-access.js'
-import { calculatePromotion } from '../lib/promotions.js'
 import { expandCuratedCombo, getCheckoutProduct } from '../lib/combo-order.js'
 import { getKingsbiteFreeDeliveryOffer, hasFreeDelivery } from '../../js/lib/kingsbite-delivery.js'
 import { calculateProcessingFee } from '../../js/lib/processing-fee.js'
@@ -71,34 +70,11 @@ async function createCheckout({ request, env }) {
   const subtotalUsd = subtotalUsdCents / 100
   const kingsbiteDeliveryOffer = getKingsbiteFreeDeliveryOffer(items, subtotalUsd)
   const deliveryFeeUsdCents = hasFreeDelivery(items, subtotalUsd) ? 0 : 1_400
-  let promotion
-  try {
-    promotion = calculatePromotion(body.promo_code, subtotalUsdCents)
-  } catch (error) {
-    if (error?.message === 'That promo code has expired.') {
-      // Auto-clear expired promo code gracefully so payment is never blocked
-      promotion = null
-    } else {
-      return json({ error: error.message }, 400)
-    }
-  }
-  if (kingsbiteDeliveryOffer.isEligible && promotion) {
-    return json({ error: 'The Kingsbite free-delivery offer cannot be combined with a promo code.' }, 400)
-  }
-  if (promotion?.firstPaidOrderOnly) {
-    const previousPaidOrder = await env.DB.prepare(
-      `SELECT 1 FROM orders WHERE purchaser_email = ? AND status = 'paid' LIMIT 1`,
-    ).bind(buyer.email).first()
-    if (previousPaidOrder) {
-      return json({ error: 'BLOOM10 is available on a customer’s first paid order only.' }, 400)
-    }
-  }
 
-  const discountUsdCents = promotion?.discountUsdCents || 0
-  const baseOrderUsdCents = subtotalUsdCents + deliveryFeeUsdCents - discountUsdCents
+  const discountUsdCents = 0
+  const baseOrderUsdCents = subtotalUsdCents + deliveryFeeUsdCents
   const { finalTotalCents: totalUsdCents, feeCents: processingFeeUsdCents, feeUsd: processingFeeUsd, finalTotalUsd: totalUsd } = calculateProcessingFee(baseOrderUsdCents)
   const deliveryFeeUsd = deliveryFeeUsdCents / 100
-  const discountUsd = discountUsdCents / 100
   const orderId = crypto.randomUUID()
   const receiptToken = createReceiptToken()
   const receiptAccessHash = await hashReceiptToken(receiptToken)
@@ -111,7 +87,7 @@ async function createCheckout({ request, env }) {
     discount_usd_cents: discountUsdCents,
     processing_fee_usd: processingFeeUsd,
     processing_fee_usd_cents: processingFeeUsdCents,
-    promo_code: promotion?.code || null,
+    promo_code: null,
     delivery_offer: kingsbiteDeliveryOffer.isEligible ? 'KINGSBITE_FREE_DELIVERY' : null,
   }
 
@@ -130,7 +106,7 @@ async function createCheckout({ request, env }) {
     subtotalUsdCents,
     deliveryFeeUsdCents,
     discountUsdCents,
-    promotion?.code || null,
+    null,
     currency,
     'handypay',
     receiptAccessHash,

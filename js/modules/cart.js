@@ -6,7 +6,6 @@ import { showToast } from "./toast.js";
 import { getGiftComboUpgradesForCartItem, getProductBySlug, GIFT_ADDONS } from "../data/products.js";
 import { ICONS } from "../lib/icons.js";
 import { getInternationalEstimates } from "../lib/currency.js";
-import { getPromotionCode, getPromotionPreview, setPromotionCode } from "../lib/promotion.js";
 import { navigateToCheckout } from "./router.js";
 import { getKingsbiteFreeDeliveryOffer, hasFreeDelivery, STANDARD_FREE_DELIVERY_THRESHOLD_USD } from "../lib/kingsbite-delivery.js";
 import { calculateProcessingFee } from "../lib/processing-fee.js";
@@ -305,19 +304,9 @@ function renderCartDrawerMarkup() {
 
       <!-- Cart Footer & Checkout -->
       <div class="cart-footer" id="cart-footer">
-        <form class="promo-code-form" id="cart-promo-form" novalidate>
-          <label for="cart-promo-code">Promo code</label>
-          <div class="promo-code-controls">
-            <input id="cart-promo-code" type="text" autocomplete="off" autocapitalize="characters" maxlength="32" placeholder="Enter Promo Code" aria-describedby="cart-promo-status" />
-            <button type="submit" class="promo-apply-btn" id="btn-cart-promo-apply">Apply</button>
-            <button type="button" class="promo-remove-btn" id="btn-cart-promo-remove" style="display: none;" aria-label="Remove promo code">&times; Remove</button>
-          </div>
-          <p class="promo-code-status" id="cart-promo-status" role="status"></p>
-        </form>
         <div class="cart-price-breakdown" aria-label="Order price breakdown">
           <span>Subtotal</span><span id="cart-subtotal-val">$0.00</span>
           <span>Delivery</span><span id="cart-delivery-val">$0.00</span>
-          <span class="cart-discount-label" id="cart-discount-label" hidden>Discount <b id="cart-promo-label"></b></span><span class="cart-discount-value" id="cart-discount-val" hidden></span>
           <span>Processing Fee (4.9% + $0.40)</span><strong id="cart-processing-fee-val">$0.00</strong>
         </div>
         <div class="cart-total-row">
@@ -376,22 +365,6 @@ function bindCartEvents() {
     if (checkoutBtn) checkoutBtn.blur();
     closeCart();
     navigateToCheckout();
-  });
-
-  const promoForm = document.getElementById("cart-promo-form");
-  promoForm?.addEventListener("submit", (e) => {
-    e.preventDefault();
-    setPromotionCode(document.getElementById("cart-promo-code")?.value);
-    updateCartUI();
-  });
-
-  const cartPromoRemoveBtn = document.getElementById("btn-cart-promo-remove");
-  cartPromoRemoveBtn?.addEventListener("click", (e) => {
-    e.preventDefault();
-    setPromotionCode("");
-    const promoInput = document.getElementById("cart-promo-code");
-    if (promoInput) promoInput.value = "";
-    updateCartUI();
   });
 
   // Cart body delegation for steppers & remove buttons
@@ -469,9 +442,6 @@ export function updateCartUI() {
   const totalCount = getTotalItemCount();
   const subtotal = getCartSubtotal();
   const kingsbiteOffer = getKingsbiteFreeDeliveryOffer(cartItems, subtotal);
-  const promotion = kingsbiteOffer.isEligible
-    ? { code: getPromotionCode(), state: "unavailable", discountUsd: 0, message: "Kingsbite free delivery is applied; promo codes are not combined with this offer." }
-    : getPromotionPreview(subtotal);
 
   // 1. Update Navbar Badge
   if (badge) {
@@ -599,8 +569,7 @@ export function updateCartUI() {
   // 5. Update Totals & Delivery Note
   const isFreeDelivery = hasFreeDelivery(cartItems, subtotal) || subtotal === 0;
   const deliveryFee = (subtotal === 0 || isFreeDelivery) ? 0 : 14;
-  const discount = promotion.state === "applied" ? promotion.discountUsd : 0;
-  const baseTotalCents = Math.round((subtotal + deliveryFee - discount) * 100);
+  const baseTotalCents = Math.round((subtotal + deliveryFee) * 100);
   const { feeUsd: processingFee, finalTotalUsd: total } = calculateProcessingFee(baseTotalCents);
 
   const deliveryNoteEl = document.getElementById("cart-delivery-note");
@@ -618,28 +587,6 @@ export function updateCartUI() {
   if (deliveryEl) deliveryEl.textContent = deliveryFee === 0 ? "FREE" : `$${deliveryFee.toFixed(2)}`;
   if (processingFeeEl) processingFeeEl.textContent = `$${processingFee.toFixed(2)}`;
   if (totalEl) totalEl.textContent = `$${total.toFixed(2)}`;
-
-  const promoInput = document.getElementById("cart-promo-code");
-  if (promoInput && document.activeElement !== promoInput) promoInput.value = getPromotionCode();
-  const promoRemoveBtn = document.getElementById("btn-cart-promo-remove");
-  if (promoRemoveBtn) {
-    promoRemoveBtn.style.display = (promotion.state === "applied" || Boolean(getPromotionCode())) ? "inline-flex" : "none";
-  }
-  const promoStatus = document.getElementById("cart-promo-status");
-  if (promoStatus) {
-    promoStatus.textContent = promotion.message || "Enter a code to see your eligible discount.";
-    promoStatus.className = `promo-code-status ${promotion.state}`;
-  }
-  const discountLabel = document.getElementById("cart-discount-label");
-  const discountValue = document.getElementById("cart-discount-val");
-  const promoLabel = document.getElementById("cart-promo-label");
-  const hasDiscount = discount > 0;
-  if (discountLabel) discountLabel.hidden = !hasDiscount;
-  if (discountValue) {
-    discountValue.hidden = !hasDiscount;
-    discountValue.textContent = hasDiscount ? `−$${discount.toFixed(2)}` : "";
-  }
-  if (promoLabel) promoLabel.textContent = hasDiscount ? `(${promotion.code})` : "";
 
   // 6. Update International Estimates (Sleek Inline Strip)
   const intlEstimatesEl = document.getElementById("cart-intl-estimates");

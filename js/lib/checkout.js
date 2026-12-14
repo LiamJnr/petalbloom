@@ -7,11 +7,11 @@ export function preloadStripeJs() {
   return loadStripe()
 }
 
-export async function startCheckout({ items, buyer, delivery, card_note, promo_code, paymentMount }) {
+export async function startCheckout({ items, buyer, delivery, card_note, paymentMount }) {
   const response = await fetch('/api/checkout', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ items, buyer, delivery, card_note, promo_code: promo_code || undefined }),
+    body: JSON.stringify({ items, buyer, delivery, card_note }),
   })
 
   if (!response.ok) {
